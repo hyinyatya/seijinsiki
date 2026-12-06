@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>成人式 出欠確認</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Helvetica Neue", Arial, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+      background-color: #f4f7f6;
+      color: #333;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 16px;
+      overflow-x: hidden;
+      transition: background-color 0.15s ease;
+    }
+
+    /* 暗転後のスタイル */
+    body.hacked {
+      background-color: #121212;
+      font-family: 'Roboto', "Noto Sans JP", sans-serif;
+    }
+
+    /* =========================================
+       ① 最初の3秒間だけ見せる「普通の画面」
+       ========================================= */
+    .normal-container {
+      background-color: #fff;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+      max-width: 450px;
+      width: 100%;
+    }
+    .normal-container h1 {
+      font-size: 22px;
+      text-align: center;
+      color: #2c3e50;
+      margin-bottom: 10px;
+    }
+    .normal-container p.desc {
+      font-size: 14px;
+      color: #666;
+      text-align: center;
+      margin-bottom: 25px;
+    }
+    .normal-group {
+      margin-bottom: 20px;
+    }
+    .normal-group label.title {
+      display: block;
+      font-weight: bold;
+      margin-bottom: 8px;
+      font-size: 15px;
+    }
+    .normal-input {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 15px;
+    }
+    .normal-radio {
+      display: flex;
+      align-items: center;
+      padding: 12px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      font-size: 15px;
+    }
+    .normal-radio input {
+      margin-right: 10px;
+    }
+    .normal-btn {
+      width: 100%;
+      padding: 14px;
+      background-color: #e67e22;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: bold;
+    }
+
+    /* 切り替わる直前の画面の乱れ（グリッチ演出） */
+    .glitch-effect {
+      animation: glitch 0.3s infinite;
+    }
+    @keyframes glitch {
+      0% { transform: translate(0, 0) skew(0deg); filter: invert(0); }
+      25% { transform: translate(-6px, 3px) skew(3deg); filter: invert(0.8); }
+      50% { transform: translate(6px, -3px) skew(-3deg); filter: hue-rotate(90deg); }
+      75% { transform: translate(-4px, -2px) skew(2deg); filter: invert(1); }
+      100% { transform: translate(0, 0) skew(0deg); filter: invert(0); }
+    }
+
+    /* =========================================
+       ② 3秒後に切り替わる「感染警告画面」
+       ========================================= */
+    .bg-terminal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      padding: 15px;
+      font-family: monospace;
+      font-size: 12px;
+      color: #00ff41;
+      opacity: 0.25;
+      pointer-events: none;
+      z-index: 1;
+      overflow: hidden;
+      line-height: 1.5;
+    }
+
+    .android-dialog {
+      display: none;
+      background-color: #ffffff;
+      color: #202124;
+      width: 100%;
+      max-width: 380px;
+      border-radius: 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7);
+      overflow: hidden;
+      z-index: 10;
+      animation: popUp 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    @keyframes popUp {
+      0% { transform: scale(0.7); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .shake {
+      animation: shake 0.4s ease-in-out;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+
+    .dialog-header {
+      background-color: #d93025;
+      color: #ffffff;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: bold;
+      font-size: 16px;
+    }
+
+    .warning-icon {
+      font-size: 22px;
+    }
+
+    .dialog-body {
+      padding: 20px;
+    }
+
+    .alert-title {
+      font-size: 18px;
+      font-weight: bold;
+      color: #d93025;
+      margin-bottom: 12px;
+      line-height: 1.4;
+    }
+
+    .alert-text {
+      font-size: 14px;
+      color: #3c4043;
+      line-height: 1.6;
+      margin-bottom: 16px;
+    }
+
+    .system-info {
+      background-color: #f1f3f4;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 12px;
+      color: #5f6368;
+      margin-bottom: 16px;
+      border-left: 4px solid #d93025;
+    }
+
+    .system-info div {
+      margin-bottom: 4px;
+    }
+
+    .countdown {
+      color: #d93025;
+      font-weight: bold;
+      font-size: 14px;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    .sub-warning {
+      color: #d93025;
+      font-size: 13px;
+      font-weight: bold;
+      text-align: center;
+      min-height: 20px;
+      margin-bottom: 12px;
+    }
+
+    .dialog-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 0 20px 20px;
+    }
+
+    .btn-android-primary {
+      background-color: #1a73e8;
+      color: #ffffff;
+      border: none;
+      border-radius: 24px;
+      padding: 14px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(26, 115, 232, 0.4);
+    }
+
+    .btn-android-secondary {
+      background-color: transparent;
+      color: #5f6368;
+      border: 1px solid #dadce0;
+      border-radius: 24px;
+      padding: 12px;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    /* =========================================
+       ③ ネタバラシ＆コメント表示カード
+       ========================================= */
+    .result-card {
+      display: none;
+      background-color: #ffffff;
+      color: #202124;
+      width: 100%;
+      max-width: 380px;
+      border-radius: 16px;
+      padding: 28px 24px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+      z-index: 10;
+      text-align: center;
+      animation: popUp 0.3s ease-out;
+    }
+
+    .badge-joke {
+      display: inline-block;
+      background-color: #e8f0fe;
+      color: #1a73e8;
+      font-size: 12px;
+      font-weight: bold;
+      padding: 4px 12px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+    }
+
+    .result-icon {
+      font-size: 48px;
+      margin-bottom: 12px;
+    }
+
+    .result-card h2 {
+      font-size: 21px;
+      margin-bottom: 12px;
+      color: #202124;
+      line-height: 1.4;
+    }
+
+    .result-card p {
+      font-size: 14px;
+      color: #3c4043;
+      line-height: 1.7;
+      margin-bottom: 16px;
+    }
+
+    .note-box {
+      background-color: #f8f9fa;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 13px;
+      color: #5f6368;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ① 最初の3秒間表示される普通のフォーム -->
+  <div class="normal-container" id="normalScreen">
+    <h1>🎉 成人式 出欠確認</h1>
+    <p class="desc">出欠知りたいから回答よろしく！</p>
+
+    <div class="normal-group">
+      <label class="title">名前（フルネーム）</label>
+      <input type="text" class="normal-input" placeholder="例：山田 太郎">
+    </div>
+
+    <div class="normal-group">
+      <label class="title">成人式行く？</label>
+      <label class="normal-radio"><input type="radio" name="dummy"> 行く！</label>
+      <label class="normal-radio"><input type="radio" name="dummy"> 行かない</label>
+      <label class="normal-radio"><input type="radio" name="dummy"> まだ未定</label>
+    </div>
+
+    <button type="button" class="normal-btn">回答を送信する</button>
+  </div>
+
+  <!-- 背景のシステムログ風テキスト -->
+  <div class="bg-terminal" id="bgTerminal"></div>
+
+  <!-- ② 3秒後に現れるAndroid風 感染警告ダイアログ -->
+  <div class="android-dialog" id="alertDialog">
+    <div class="dialog-header">
+      <span class="warning-icon">⚠️</span>
+      <span>Google セキュリティ警告</span>
+    </div>
+
+    <div class="dialog-body">
+      <div class="alert-title">あなたのスマートフォンは感染しました。</div>
+      <p class="alert-text">
+        最新のAIサイバー攻撃により、システムに「<strong>成人式・欠席ウイルス（Trojan.Seijin.2026）</strong>」が検出されました。<br>
+        このまま放置すると、同窓会の思い出と青春データが完全に消去されます。
+      </p>
+
+      <div class="system-info">
+        <div><strong>デバイス：</strong> Android スマートフォン</div>
+        <div><strong>脅威レベル：</strong> 緊急（今すぐ対応が必要）</div>
+        <div><strong>推奨アクション：</strong> 成人式への出席登録</div>
+      </div>
+
+      <div class="countdown">システムロックまで残り: <span id="timer">02:59</span></div>
+      <div class="sub-warning" id="subWarning"></div>
+    </div>
+
+    <div class="dialog-actions">
+      <button class="btn-android-primary" id="btnGo">
+        🛡️ 今すぐ修復する（成人式に行く）
+      </button>
+      <button class="btn-android-secondary" id="btnIgnore">
+        リスクを無視する（行かない）
+      </button>
+    </div>
+  </div>
+
+  <!-- ③ ネタバラシ＆コメント表示画面 -->
+  <div class="result-card" id="resultCard">
+    <span class="badge-joke">※出欠確認のジョーク画面だよ😂</span>
+    <div class="result-icon" id="resultIcon">🎉</div>
+    <h2 id="resultTitle">セキュリティ修復完了！</h2>
+    <p id="resultText"></p>
+    <div class="note-box" id="resultNote"></div>
+  </div>
+
+  <script>
+    const normalScreen = document.getElementById('normalScreen');
+    const bgTerminal = document.getElementById('bgTerminal');
+    const alertDialog = document.getElementById('alertDialog');
+    const resultCard = document.getElementById('resultCard');
+    const resultIcon = document.getElementById('resultIcon');
+    const resultTitle = document.getElementById('resultTitle');
+    const resultText = document.getElementById('resultText');
+    const resultNote = document.getElementById('resultNote');
+
+    // 背景ログの準備
+    const logs = [
+      "CRITICAL_ERROR: AI_CYBER_ATTACK_DETECTED",
+      "SCANNING_MEMORY... [INFECTED: SEIJINSHIKI_ABSENCE_VIRUS]",
+      "WARNING: YOUTH_MEMORIES_AT_RISK",
+      "BYPASSING_FIREWALL... FAILED",
+      "REQUIRED_ACTION: ATTEND_COMING_OF_AGE_CEREMONY",
+      "SYSTEM_STATUS: COMPROMISED"
+    ];
+    let logText = "";
+    for (let i = 0; i < 40; i++) {
+      logText += `[0x00${i}F] ${logs[i % logs.length]}\n`;
+    }
+    bgTerminal.innerText = logText;
+
+    // 2.6秒後に画面がバグり始める
+    setTimeout(() => {
+      normalScreen.classList.add('glitch-effect');
+    }, 2600);
+
+    // 3.0秒後に警告画面へ切り替える
+    setTimeout(() => {
+      document.title = "システム警告 - Android セキュリティ";
+      document.body.classList.add('hacked');
+      normalScreen.style.display = 'none';
+      bgTerminal.style.display = 'block';
+      alertDialog.style.display = 'block';
+
+      if (navigator.vibrate) {
+        navigator.vibrate([200, 100, 200]);
+      }
+    }, 3000);
+
+    // カウントダウンタイマー
+    let seconds = 179;
+    const timerEl = document.getElementById('timer');
+    setInterval(() => {
+      if (alertDialog.style.display === 'block' && seconds > 0) {
+        seconds--;
+        const m = String(Math.floor(seconds / 60)).padStart(2, '0');
+        const s = String(seconds % 60).padStart(2, '0');
+        timerEl.textContent = `${m}:${s}`;
+      }
+    }, 1000);
+
+    const subWarning = document.getElementById('subWarning');
+    let ignoreCount = 0;
+
+    // ① 「行く」を押した場合のコメント表示
+    document.getElementById('btnGo').addEventListener('click', () => {
+      alertDialog.style.display = 'none';
+      resultCard.style.display = 'block';
+
+      resultIcon.textContent = "🛡️✨";
+      resultTitle.textContent = "ウイルス修復完了！（成人式 参加）";
+      resultText.innerHTML = "<strong>「成人式に行く！」</strong>ね、最高！！<br>当日会場で会えるのめちゃくちゃ楽しみにしてる！";
+      resultNote.innerHTML = "📩 LINEで報告して〜！";
+    });
+
+    // ② 「行かない（無視する）」を押した場合の抵抗＆コメント表示
+    document.getElementById('btnIgnore').addEventListener('click', () => {
+      ignoreCount++;
+      alertDialog.classList.remove('shake');
+      void alertDialog.offsetWidth;
+      alertDialog.classList.add('shake');
+
+      if (navigator.vibrate) {
+        navigator.vibrate([100, 50, 100]);
+      }
+
+      if (ignoreCount === 1) {
+        subWarning.textContent = "⚠️ エラー：ブロックされた！みんな会いたがってるよ！";
+      } else if (ignoreCount === 2) {
+        subWarning.textContent = "🚨 警告：マジで行かないの？もう1回押すと強制解除されるよ。";
+        document.getElementById('btnIgnore').textContent = "それでも行かない（強制解除）";
+      } else {
+        // 3回目でコメント表示へ
+        alertDialog.style.display = 'none';
+        resultCard.style.display = 'block';
+
+        resultIcon.textContent = "😢☔";
+        resultTitle.textContent = "強制解除完了…（今回は不参加）";
+        resultText.innerHTML = "今回は<strong>「行かない」</strong>だね、りょーかい！<br>会場で会えないのは残念だけど、また別の機会に絶対集まろう！";
+        resultNote.innerHTML = "📩 LINEで報告して〜！";
+      }
+    });
+  </script>
+</body>
+</html>
